@@ -590,6 +590,9 @@ test('알림 및 숨은 설정 5회 관리자 권한 요청/공유: 실시간 �
   assert.match(css, /\.notifSheet\{/);
   assert.match(appJs, /settingsTapCount>=5/);
   assert.match(appJs, /titleEl\.onclick=onSettingsTitleTap/);
+  assert.match(appJs, /oss\.href='https:\/\/github\.com\/yangdk02\/litttl-farm'/);
+  assert.match(appJs, /oss\.textContent='오픈 소스'/);
+  assert.match(css, /\.settingsOssLink\{[^}]*font-family:var\(--read\)[^}]*color:var\(--deep\)/);
   assert.doesNotMatch(appJs, /helpTapCount|onHelpClick|resetHelpTapState/);
   assert.match(appJs, /관리자 계정으로 전환하시겠습니까\?/);
   assert.match(appJs, /관리자 권한 요청이 왔어요/);
@@ -669,6 +672,113 @@ test('관리자 전체 공지 발송: 작성, 실시간 구독, 삭제 및 스�
   assert.ok(blueprint.entities.Notice);
   assert.ok(blueprint.firestore['/notices/{noticeId}']);
 });
+
+test('Cloudflare Worker(back/worker.js): 무료 Gemini API 일기 답장, CORS 및 입력 검증', async () => {
+  const { default: worker } = await import('../back/worker.js');
+  const serverJs = fs.readFileSync(path.join(rootDir, 'server.js'), 'utf8');
+  const configJs = fs.readFileSync(path.join(rootDir, 'front', 'js', 'config.js'), 'utf8');
+  const appJs = fs.readFileSync(path.join(rootDir, 'front', 'js', 'app.js'), 'utf8');
+  assert.match(serverJs, /https:\/\/\*\.workers\.dev/);
+  assert.match(configJs, /diaryReplyFallbackEndpoint:\s*"https:\/\/litttl-farm-api\.yangdk02\.workers\.dev\/api\/diary-reply"/);
+  assert.match(appJs, /CONFIG\.diaryReplyFallbackEndpoint/);
+
+  // 1) 상태 확인 엔드포인트
+  const healthRes = await worker.fetch(new Request('https://litttl-farm-api.workers.dev/health'), {});
+  assert.equal(healthRes.status, 200);
+  const healthJson = await healthRes.json();
+  assert.equal(healthJson.ok, true);
+
+  // 2) CORS Preflight (OPTIONS)
+  const optRes = await worker.fetch(
+    new Request('https://litttl-farm-api.workers.dev/api/diary-reply', {
+      method: 'OPTIONS',
+      headers: { Origin: 'https://litttl-farm.web.app' },
+    }),
+    {}
+  );
+  assert.equal(optRes.status, 204);
+  assert.equal(optRes.headers.get('access-control-allow-origin'), '*');
+  assert.match(optRes.headers.get('access-control-allow-methods') || '', /POST/);
+
+  // 3) 빈 일기 입력 400 검증 + ALLOWED_ORIGINS 제한 확인
+  const emptyRes = await worker.fetch(
+    new Request('https://litttl-farm-api.workers.dev/api/diary-reply', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Origin: 'https://litttl-farm.web.app' },
+      body: JSON.stringify({ diaryText: '   ' }),
+    }),
+    { GEMINI_API_KEY: 'test-key', ALLOWED_ORIGINS: 'https://litttl-farm.web.app' }
+  );
+  assert.equal(emptyRes.status, 400);
+  assert.equal(emptyRes.headers.get('access-control-allow-origin'), 'https://litttl-farm.web.app');
+
+  // 4) API 키 누락 시 500 안내
+  const noKeyRes = await worker.fetch(
+    new Request('https://litttl-farm-api.workers.dev/api/diary-reply', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ diaryText: '오늘 귤나무를 보며 산책했어요.' }),
+    }),
+    {}
+  );
+  assert.equal(noKeyRes.status, 500);
+
+  // 5) Gemini API 정상 응답 및 말머리/마크다운 정리 확인
+  const origFetch = globalThis.fetch;
+  let capturedUrl = '';
+  let capturedHeaders = null;
+  globalThis.fetch = async (url, init) => {
+    capturedUrl = String(url);
+    capturedHeaders = init?.headers || {};
+    return new Response(
+      JSON.stringify({
+        candidates: [
+          {
+            content: {
+              parts: [{ text: '[나무가] *따뜻한* 바람이 불어와 네 하루가 참 포근했구나.' }],
+            },
+          },
+        ],
+      }),
+      { status: 200, headers: { 'Content-Type': 'application/json' } }
+    );
+  };
+  try {
+    const okRes = await worker.fetch(
+      new Request('https://litttl-farm-api.workers.dev/api/diary-reply', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ diaryText: '오늘 바람이 참 좋았어.', treeName: '새싹이', authorName: '봄이' }),
+      }),
+      { GEMINI_API_KEY: 'free-gemini-key' }
+    );
+    assert.equal(okRes.status, 200);
+    assert.match(capturedUrl, /models\/gemini-3\.1-flash-lite:generateContent/);
+    assert.equal(capturedHeaders['x-goog-api-key'], 'free-gemini-key');
+    const okJson = await okRes.json();
+    assert.equal(okJson.reply, '따뜻한 바람이 불어와 네 하루가 참 포근했구나.');
+
+    globalThis.fetch = async () =>
+      new Response(JSON.stringify({ error: { message: 'Payment required' } }), {
+        status: 402,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    const billingRes = await worker.fetch(
+      new Request('https://litttl-farm-api.workers.dev/api/diary-reply', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ diaryText: '결제 상태 테스트 일기입니다.' }),
+      }),
+      { GEMINI_API_KEY: 'free-gemini-key' }
+    );
+    assert.equal(billingRes.status, 402);
+    const billingJson = await billingRes.json();
+    assert.match(billingJson.error, /무료 등급|결제/);
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+});
+
 
 
 

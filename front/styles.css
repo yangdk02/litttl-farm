@@ -618,3 +618,6 @@ button,.big,.mini,.link,.socialStart,.membershipKakaoLink,.footerLinkBtn{font-fa
 .adminNoticeForm input,.adminNoticeForm textarea{font-family:var(--read);font-size:15.5px;line-height:1.55;letter-spacing:0}
 .adminNoticeSendRow{display:flex;justify-content:flex-end;margin-top:10px}
 .adminNoticeSendRow .big{min-height:48px}
+.settingsFoot{margin-top:4px;text-align:center}
+.settingsOssLink{display:inline-block;padding:4px 8px;font-family:var(--read);font-size:13px;line-height:1.4;letter-spacing:0;color:var(--deep);text-decoration:none}
+.settingsOssLink:hover,.settingsOssLink:focus-visible{color:var(--tangerine-ink);text-decoration:underline;text-underline-offset:3px}

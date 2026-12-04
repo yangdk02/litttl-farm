@@ -5,9 +5,11 @@ var CONFIG = {
   // 파일 맨 위 안내대로 Firebase에서 받은 값을 넣으면 실제 회원가입과 공유가 켜집니다.
   firebase: { apiKey: "AIzaSyDA5dygbs-8VTtmqHD14E1lEZ5RLAOQNJI", authDomain: "litttl-farm.firebaseapp.com", projectId: "litttl-farm", appId: "1:601887480245:web:fe8b1a73d19ca40c4521fc", firestoreDatabaseId: "ai-studio-litttl-70fd022f-0950-436d-b112-bd924ccec57d", storageBucket: "litttl-farm.firebasestorage.app", messagingSenderId: "601887480245", measurementId: "G-W1YW38ZSGB" },
 
-  // 벼락밭 날씨. MET Norway 실시간 기상 자료를 받아옵니다.
+  // 벼락밭 날씨와 AI 나무 답장 서버 주소
+  // Firebase Hosting(정적 호스팅)처럼 /api/diary-reply가 404일 때는 아래 Cloudflare Worker 주소로 자동 연결됩니다.
   weather: { place: "벼락밭", endpoint: "/api/weather" },
   diaryReplyEndpoint: "/api/diary-reply",
+  diaryReplyFallbackEndpoint: "https://litttl-farm-api.yangdk02.workers.dev/api/diary-reply",
 
   // 정식 공개 전에 실제 운영자명과 문의 이메일을 입력합니다.
   legal: { operatorName: "리틀(주)농업회사법인", representative: "양성순", contactEmail: "unclelitttl@gmail.com", effectiveDate: "2026-11-17" },

@@ -150,17 +150,11 @@ function treeCommentFor(key,entry){
   var info=treeReplyInfo(key,entry);
   return info.waiting?'':(info.text||'');
 }
-function requestDiaryReply(text,iconKey){
-  var endpoint=CONFIG.diaryReplyEndpoint||'/api/diary-reply';
+function sendDiaryReplyRequest(endpoint,payload){
   return fetch(endpoint,{
     method:'POST',
     headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({
-      diaryText:text,
-      treeName:(T&&T.name)||'',
-      authorName:(myChar()&&myChar().name)||(meDoc&&meDoc.nick)||'가족',
-      iconLabel:diaryIconLabel(iconKey)
-    })
+    body:payload
   }).then(function(r){
     if(r.status===404||r.status===405) return {unavailable:true,reply:''};
     return r.json().catch(function(){ return {}; }).then(function(data){
@@ -169,6 +163,22 @@ function requestDiaryReply(text,iconKey){
       if(!reply) throw new Error('나무의 답장을 받아오지 못했어요. 잠시 뒤 다시 시도해 주세요.');
       return {unavailable:false,reply:reply};
     });
+  });
+}
+function requestDiaryReply(text,iconKey){
+  var endpoint=CONFIG.diaryReplyEndpoint||'/api/diary-reply';
+  var fallback=CONFIG.diaryReplyFallbackEndpoint||'';
+  var payload=JSON.stringify({
+    diaryText:text,
+    treeName:(T&&T.name)||'',
+    authorName:(myChar()&&myChar().name)||(meDoc&&meDoc.nick)||'가족',
+    iconLabel:diaryIconLabel(iconKey)
+  });
+  return sendDiaryReplyRequest(endpoint,payload).then(function(res){
+    if(res&&res.unavailable&&fallback&&fallback!==endpoint){
+      return sendDiaryReplyRequest(fallback,payload);
+    }
+    return res;
   });
 }
 function diaryExamples(){
@@ -1282,7 +1292,7 @@ function openDiaryEntry(key,editing,selectedUid){
         requestDiaryReply(entry.text,entry.icon).then(function(res){
           if(!res||!res.reply||res.unavailable){
             retryBtn.disabled=false; retryBtn.textContent='다시 시도하기';
-            pendingCard.querySelector('p').textContent='현재 서버(/api/diary-reply)에 연결할 수 없어 답장을 받아오지 못했어요.';
+            pendingCard.querySelector('p').textContent='현재 나무 답장 서버에 연결할 수 없어 답장을 받아오지 못했어요. 잠시 뒤 다시 시도해 주세요.';
             return;
           }
           var now=Date.now(), baseCreated=entry.createdAt||now;
@@ -2699,6 +2709,13 @@ function openMenu(){
   box.appendChild(bigBtn('분석 쿠키 설정',openAnalyticsSettings));
   box.appendChild(bigBtn('로그아웃',openLogoutConfirm));
   box.appendChild(ghostBtn('회원 탈퇴',openDeleteAccount));
+  var foot=el('div','settingsFoot'), oss=el('a','settingsOssLink');
+  oss.href='https://github.com/yangdk02/litttl-farm';
+  oss.target='_blank';
+  oss.rel='noopener noreferrer';
+  oss.textContent='오픈 소스';
+  foot.appendChild(oss);
+  box.appendChild(foot);
   sheet.appendChild(box);
 }
 function openMembershipInfo(){

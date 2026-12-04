@@ -186,6 +186,7 @@ npm run check:deploy
    npm run deploy
    ```
    - 보안 규칙만 따로 올릴 때는 `npx firebase deploy --only firestore:rules`를 실행합니다. (루트의 `firestore.rules`와 `back/firestore.rules`는 항상 같은 내용으로 유지합니다.)
+   - **Firebase Hosting(`litttl-farm.web.app`)에서 AI 일기 답장을 무료로 작동시키려면**: 정적 호스팅만으로는 `/api/diary-reply`가 실행되지 않으므로, [back/README.md](./back/README.md) 순서대로 `back/worker.js`를 Cloudflare Workers(무료 플랜)에 올리고 `front/js/config.js`의 `diaryReplyEndpoint`에 해당 Worker 주소를 넣어 배포해야 합니다.
    - GitHub 저장소의 `main` 브랜치에 푸시하면 `.github/workflows/ci.yml`이 자동 검증을 실행하며, 자동 배포 워크플로(`.github/workflows/firebase-hosting-merge.yml`)를 쓰는 경우 저장소 Secrets에 `FIREBASE_SERVICE_ACCOUNT_LITTTL_FARM`이 등록되어 있어야 합니다.
 3. 배포 관련 롤백 절차는 [DEPLOYMENT.md](./DEPLOYMENT.md)를 참고해 주세요.
 

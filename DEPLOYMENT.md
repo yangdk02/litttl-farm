@@ -18,7 +18,7 @@ npx firebase login
 npx firebase use --add
 ```
 
-Firebase Console에서 Authentication Google 로그인을 켜고, `승인된 도메인`에 운영 도메인을 등록합니다. AI 답장 기능을 쓰는 서버에는 `GEMINI_API_KEY` 환경변수를 설정하며, 방문 통계(GA4)는 `firebase-applet-config.json` / `front/js/config.js`의 `measurementId`(`G-W1YW38ZSGB`) 또는 `FIREBASE_MEASUREMENT_ID` 환경변수로 연결됩니다.
+Firebase Console에서 Authentication Google 로그인을 켜고, `승인된 도메인`에 운영 도메인을 등록합니다. AI 답장 기능을 쓰는 서버(`server.js`)에는 `GEMINI_API_KEY` 환경변수를 설정하며, **Firebase Hosting(`litttl-farm.web.app`)만 단독으로 운영하면서 무료로 AI 일기 답장을 켜려면** [back/README.md](./back/README.md) 안내에 따라 `back/worker.js`를 Cloudflare Workers(무료 플랜)에 배포하고 `front/js/config.js`의 `diaryReplyEndpoint`에 Worker 주소를 연결합니다. 방문 통계(GA4)는 `firebase-applet-config.json` / `front/js/config.js`의 `measurementId`(`G-W1YW38ZSGB`) 또는 `FIREBASE_MEASUREMENT_ID` 환경변수로 연결됩니다.
 
 ## 배포 전 검증
 
