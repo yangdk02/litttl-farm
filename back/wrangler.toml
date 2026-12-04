@@ -1,0 +1,8 @@
+name = "litttl-farm-api"
+main = "worker.js"
+compatibility_date = "2026-03-01"
+
+[vars]
+GEMINI_MODEL = "gemini-3.1-flash-lite"
+# 특정 도메인만 허용하려면 아래 주석을 풀고 쉼표로 구분해 적습니다.
+# ALLOWED_ORIGINS = "https://litttl-farm.web.app,https://litttl-farm.firebaseapp.com,http://localhost:3000"

@@ -6,7 +6,6 @@ dist/
 .env.*
 !.env.example
 .env.firebase
-back/wrangler.toml
 firebase-debug.log
 firebase-debug.*.log
 firestore-debug.log

@@ -165,14 +165,15 @@ function sendDiaryReplyRequest(endpoint,payload){
     });
   });
 }
-function requestDiaryReply(text,iconKey){
+function requestDiaryReply(text,iconKey,diaryDate){
   var endpoint=CONFIG.diaryReplyEndpoint||'/api/diary-reply';
   var fallback=CONFIG.diaryReplyFallbackEndpoint||'';
   var payload=JSON.stringify({
     diaryText:text,
     treeName:(T&&T.name)||'',
     authorName:(myChar()&&myChar().name)||(meDoc&&meDoc.nick)||'가족',
-    iconLabel:diaryIconLabel(iconKey)
+    iconLabel:diaryIconLabel(iconKey),
+    diaryDate:diaryDate||today()
   });
   return sendDiaryReplyRequest(endpoint,payload).then(function(res){
     if(res&&res.unavailable&&fallback&&fallback!==endpoint){
@@ -1289,7 +1290,7 @@ function openDiaryEntry(key,editing,selectedUid){
       var pendingCard=makeReplyCard(isAdmin()?'나무의 답장을 불러오고 있어요.':'나무의 답장이 아직 도착하지 않았어요.');
       var retryBtn=ghostBtn('나무 답장 받기',function(){
         retryBtn.disabled=true; retryBtn.textContent='답장 받는 중';
-        requestDiaryReply(entry.text,entry.icon).then(function(res){
+        requestDiaryReply(entry.text,entry.icon,entry.date||key).then(function(res){
           if(!res||!res.reply||res.unavailable){
             retryBtn.disabled=false; retryBtn.textContent='다시 시도하기';
             pendingCard.querySelector('p').textContent='현재 나무 답장 서버에 연결할 수 없어 답장을 받아오지 못했어요. 잠시 뒤 다시 시도해 주세요.';
@@ -1354,7 +1355,7 @@ function openDiaryEntry(key,editing,selectedUid){
       var targetDocId=saved.docId||(key+'__'+me.uid);
       saveBtn.disabled=true; backBtn.disabled=true; saveBtn.textContent='저장 중';
       var ensureReply=!editedEntry.comment
-        ? requestDiaryReply(text,entry.icon).then(function(res){
+        ? requestDiaryReply(text,entry.icon,editedEntry.date||key).then(function(res){
             if(res&&res.reply&&!res.unavailable){
               var baseAt=editedEntry.createdAt||Date.now();
               editedEntry.comment=res.reply;
@@ -1382,7 +1383,7 @@ function openDiaryEntry(key,editing,selectedUid){
       return;
     }
     saveBtn.disabled=true; backBtn.disabled=true; saveBtn.textContent='저장 중';
-    requestDiaryReply(text,entry.icon).catch(function(err){
+    requestDiaryReply(text,entry.icon,saveKey).catch(function(err){
       return {unavailable:true,reply:'',errorMsg:(err&&err.message)||''};
     }).then(function(res){
       var now=Date.now(), authorName=meDoc.nick||diaryAuthorName(me.uid), hasReply=!!(res&&res.reply&&!res.unavailable);
@@ -2865,9 +2866,20 @@ function openDeleteAccount(){
 }
 
 /* ---------- 구름: 같은 속도로 움직이고, 빈자리에만 들어가서 겹치지 않음 ---------- */
-var sky=$('sky'), SPEED=24, GAP=86, LANE=108, CLOUD_TTL=24*60*60*1000, lanes=[], pool=[], order=[], priority=[], firstClouds=true, knownClouds={}, cloudUpdate=0;
+var sky=$('sky'), SPEED=24, GAP=86, LANE=108, CLOUD_TTL=24*60*60*1000, lanes=[], pool=[], order=[], priority=[], firstClouds=true, knownClouds={}, cloudUpdate=0, lastSkyMetrics='';
+function cssPxVar(name,fallback){ var v=parseFloat(getComputedStyle(document.documentElement).getPropertyValue(name)); return isFinite(v)&&v>0?v:fallback; }
 function laneCount(){ return +getComputedStyle(document.documentElement).getPropertyValue('--lanes')||2; }
-function laneTop(i){ return 58+i*LANE+4; }
+function skyHead(){
+  var head=cssPxVar('--head',56), extraSafe=0, topEl=$('top');
+  if(topEl&&innerWidth<=780){
+    var topY=topEl.getBoundingClientRect().top;
+    if(isFinite(topY)&&topY>46) extraSafe=Math.min(60,Math.round(topY-46));
+  }
+  return (head<=60?58:head)+extraSafe;
+}
+function laneStep(){ return cssPxVar('--lane',LANE); }
+function laneTop(i){ return skyHead()+i*laneStep()+4; }
+function skyMetricsKey(){ return laneCount()+':'+skyHead()+':'+laneStep(); }
 function xAt(it,t){ return RM?it.x0:it.x0+SPEED*(t-it.t0)/1000; }
 function free(i,x,w,t){ return (lanes[i]||[]).every(function(it){ var ix=xAt(it,t); return x+w+GAP<ix||ix+it.w+GAP<x; }); }
 function cloudW(c){ return Math.max(150,Math.min(215,118+c.text.length*5.4)); }
@@ -2902,6 +2914,7 @@ function skyTick(){
 }
 function peekW(){ var c=priority[0]||pool[order[order.length-1]]||pool[0]; return c?cloudW(c):0; }
 function seedSky(){
+  lastSkyMetrics=skyMetricsKey();
   var n=laneCount(), W=innerWidth, t=Date.now();
   for(var i=0;i<n;i++){
     var c=nextCloud(); if(!c) return; var x=(i%2?W*.08:W*.48)+Math.random()*50; place(c,i,x,t);
@@ -2926,7 +2939,7 @@ function rise(c,i,x,t,ms){
   var w=cloudW(c), it=place(c,i,x,t), b=it.b, wr=world.getBoundingClientRect(), y=laneTop(i);
   it.rising=true; b.style.opacity=0;
   var p=el('div','puff'); $('scene').appendChild(p);
-  var sx=wr.left+wr.width/2, sy=wr.top+wr.height*.36, ex=x+w/2, ey=y+48;
+  var sx=wr.left+wr.width/2, sy=wr.top+wr.height*.36, ex=x+w/2, ey=y+(innerWidth<=780?41:48);
   p.animate([
     {translate:sx+'px '+sy+'px',scale:.55,opacity:1},
     {translate:(sx-12)+'px '+((sy*2+ey)/3)+'px',scale:.9,opacity:1,offset:.4},
@@ -3384,7 +3397,7 @@ function boot(backend){
     if($('siteFooter')) ro.observe($('siteFooter'));
   }
   window.addEventListener('load',positionLandingFooter);
-  addEventListener('resize',function(){ if(fxOn) sizeFx(); if(document.body.dataset.page==='map') positionMap(); positionLandingFooter(); });
+  addEventListener('resize',function(){ if(fxOn) sizeFx(); if(document.body.dataset.page==='map') positionMap(); positionLandingFooter(); var m=skyMetricsKey(); if(m!==lastSkyMetrics&&document.body.dataset.page==='scene') reseedSky(); });
   window.addEventListener('error',function(ev){
     var msg=String((ev&&ev.message)||'');
     if(!msg||msg.indexOf('ResizeObserver')>=0) return;

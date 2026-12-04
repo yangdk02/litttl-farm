@@ -29,7 +29,7 @@ npm run build
 npm run check:deploy
 ```
 
-GitHub 저장소의 `main` 브랜치에 푸시하거나 PR을 올리면 `.github/workflows/ci.yml`이 위 검증을 자동으로 실행합니다. Firebase Hosting 자동 배포 워크플로(`.github/workflows/firebase-hosting-merge.yml`, `.github/workflows/firebase-hosting-pull-request.yml`)를 사용하려면 저장소 Secrets에 `FIREBASE_SERVICE_ACCOUNT_LITTTL_FARM`을 설정합니다.
+GitHub 저장소의 `main` 브랜치에 푸시하거나 PR을 올리면 `.github/workflows/ci.yml`이 위 검증을 자동으로 실행합니다. Firebase Hosting 자동 배포 워크플로(`.github/workflows/firebase-hosting-merge.yml`, `.github/workflows/firebase-hosting-pull-request.yml`)를 사용하려면 저장소 Secrets에 `FIREBASE_SERVICE_ACCOUNT_LITTTL_FARM`을 설정합니다. Cloudflare Worker(`back/worker.js`)는 `back/wrangler.toml`이 포함되어 있어 Cloudflare 대시보드에서 Git 저장소(`back` 경로)를 연결하거나 GitHub Actions(`.github/workflows/cloudflare-worker-deploy.yml` + `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` Secrets)로 `main` 푸시 시 자동 배포할 수 있습니다.
 
 ## 배포 실행
 

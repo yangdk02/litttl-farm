@@ -169,6 +169,64 @@ async function callGeminiOnce({ apiKey, model, systemInstruction, contents }) {
   return rawText;
 }
 
+function getCitrusSeasonInfo(rawDate) {
+  const match = String(rawDate || "").trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  let year;
+  let month;
+  let day;
+  if (match) {
+    const m = Number(match[2]);
+    const d = Number(match[3]);
+    if (m >= 1 && m <= 12 && d >= 1 && d <= 31) {
+      year = Number(match[1]);
+      month = m;
+      day = d;
+    }
+  }
+  if (!month) {
+    const parts = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Seoul",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    })
+      .formatToParts(new Date())
+      .reduce((acc, p) => {
+        acc[p.type] = p.value;
+        return acc;
+      }, {});
+    year = Number(parts.year);
+    month = Number(parts.month);
+    day = Number(parts.day);
+  }
+
+  let stage = "";
+  if (month <= 2) {
+    stage =
+      "늦겨울 휴면 및 전정 준비기 (열매 수확이 끝나고 차가운 겨울 바람 속에서 다음 해를 위해 뿌리와 가지에 힘을 모으는 시기)";
+  } else if (month <= 4) {
+    stage =
+      "봄 새순·꽃눈 발아기 (묵은 잎 사이로 연두빛 새순이 돋고 하얀 귤꽃을 피울 꽃망울이 부풀어 오르는 시기)";
+  } else if (month === 5) {
+    stage =
+      "늦봄 귤꽃 만개기 (하얗고 작은 귤꽃이 온 가지에 피어나 서귀포 돌담 너머로 은은한 귤꽃 향기가 퍼지는 시기)";
+  } else if (month <= 7) {
+    stage =
+      "초여름 어린 풋귤 자람기 (꽃이 진 자리에 작고 단단한 초록 열매가 맺혀 여름비와 햇살을 맞으며 자라는 시기)";
+  } else if (month <= 9) {
+    stage =
+      "늦여름~초가을 청귤 성숙기 (진초록 청귤이 통통하게 자라며 뜨거운 햇살과 바닷바람 속에서 단맛과 과즙을 채워 가는 시기)";
+  } else if (month === 10) {
+    stage =
+      "가을 착색 시작기 (선선한 가을바람과 맑은 햇살 아래 초록빛 열매 끝부터 서서히 연노랑과 주황빛이 물들기 시작하는 시기)";
+  } else {
+    stage =
+      "늦가을~초겨울 감귤 완숙·수확기 (가지마다 탐스러운 주황빛 감귤이 묵직하게 익어 따뜻한 수확의 기쁨을 나누고 겨울을 맞이하는 시기)";
+  }
+
+  return `${year}년 ${month}월 ${day}일 · ${stage}`;
+}
+
 async function handleDiaryReply(request, env) {
   let rawTextBody = "";
   try {
@@ -215,12 +273,14 @@ async function handleDiaryReply(request, env) {
   const treeLabel = String(body.treeName || "").trim().slice(0, 24) || "귤나무";
   const writerLabel = String(body.authorName || "").trim().slice(0, 20) || "가족";
   const moodLabel = String(body.iconLabel || "").trim().slice(0, 12);
+  const seasonLabel = getCitrusSeasonInfo(body.diaryDate);
 
   const systemInstruction = [
     "당신은 제주 서귀포 벼락밭에서 자라는 따뜻한 감귤나무입니다.",
     "글쓴이가 오늘 남긴 일기를 읽고, 나무의 마음으로 다정한 답장을 써 주세요.",
     "말투는 가깝고 온기 있는 반말(~어, ~게, ~야)로 하며, 훈계나 가르침 대신 글쓴이의 감정과 하루에 진심으로 공감해 주세요.",
-    "제주의 바람, 햇살, 돌담, 나뭇잎, 귤꽃이나 열매 같은 자연의 풍경을 과하지 않게 녹여 주세요.",
+    "전달된 현재 시기(날짜와 감귤나무의 계절별 생육 단계)를 잘 고려해, 지금 계절에 맞는 나무의 모습(새순, 꽃망울, 귤꽃, 어린 풋귤, 청귤, 주황빛 익어가는 열매, 수확 후 겨울 쉼 등)과 제주의 바람·햇살·돌담·나뭇잎을 자연스럽게 녹여 주세요.",
+    "현재 계절 시기와 맞지 않는 나무 모습(예: 겨울에 핀 귤꽃, 한여름에 다 익은 주황 감귤)은 쓰지 마세요.",
     "분량은 반드시 공백 포함 300자 내외(270자~330자)의 자연스럽게 끝맺는 글로 써 주세요.",
     '제목, "[나무가]" 같은 말머리, 마크다운 기호(*, #, -), 이모지, 해시태그는 넣지 마세요.',
   ].join("\n");
@@ -228,6 +288,7 @@ async function handleDiaryReply(request, env) {
   const contents = [
     `나무 이름: ${treeLabel}`,
     `글쓴이: ${writerLabel}`,
+    `현재 시기: ${seasonLabel}`,
     moodLabel ? `오늘의 기분: ${moodLabel}` : "",
     `일기 내용:\n${text}`,
   ]

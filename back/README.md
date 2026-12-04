@@ -7,7 +7,7 @@
 - `firestore.rules`: 회원, 나무, 구름, 일기, 응원, 공유 관리자 권한(`admins`, `adminRequests`), 전체 공지(`notices`) 데이터 접근 규칙입니다. (프로젝트 루트의 `firestore.rules`와 항상 동일한 내용으로 유지합니다.)
 - `firebase.json`: `back/` 폴더 기준으로 규칙을 단독 배포할 때 사용하는 설정입니다.
 - `worker.js`: 서귀포 보성리 벼락밭 기상 중계(`/api/weather`)와 **무료 Gemini API 기반 AI 일기 답장(`/api/diary-reply`)**을 처리하는 Cloudflare Worker 스크립트입니다.
-- `wrangler.toml.example`: Cloudflare Worker 배포 설정 예시입니다.
+- `wrangler.toml`: Cloudflare Worker 자동 배포 설정입니다. (`wrangler.toml.example`은 참고용 예시)
 
 실제 서비스 데이터는 소스 코드에 저장하지 않고 Firebase Authentication과 Cloud Firestore에 보관하며, 기상 API 응답이나 일기 답장 요청은 별도 DB에 저장하지 않습니다.
 
@@ -35,10 +35,21 @@ Firebase Hosting은 정적 파일만 배포되므로, 신용카드 등록 없이
    - **`Deploy`**로 저장합니다.
 6. Worker 상단에 표시된 주소(예: `https://litttl-farm-api.내계정.workers.dev`)를 복사하고, 브라우저에서 해당 주소를 열어 `{"ok":true,"service":"litttl-farm-api",...}`가 나오면 성공입니다.
 
-#### 방법 B. 터미널(`wrangler`)로 배포하기
+#### 방법 B. GitHub 저장소 연결로 자동 배포하기 (수작업 최소화)
+이미 `back/wrangler.toml`과 `.github/workflows/cloudflare-worker-deploy.yml`이 준비되어 있으므로, 아래 두 방식 중 하나만 연결하면 이후 `back/worker.js`가 GitHub `main` 브랜치에 올라갈 때마다 자동으로 배포됩니다.
+
+1. **Cloudflare 대시보드에서 바로 GitHub 연결 (가장 쉬움, 토큰 등록 불필요)**
+   - Cloudflare 대시보드 → **`Workers & Pages`** → **`litttl-farm-api`** → **`Settings`** → **`Build`**(또는 `Git integration`) → **`Connect`** 선택
+   - GitHub 저장소(`yangdk02/litttl-farm`), 브랜치 **`main`**, **Root directory(경로)**를 **`back`**으로 지정해 연결합니다.
+   - 기존 **`Settings → Variables and Secrets`**에 등록된 `GEMINI_API_KEY`는 그대로 유지됩니다.
+2. **GitHub Actions 워크플로(`.github/workflows/cloudflare-worker-deploy.yml`) 사용**
+   - GitHub 저장소의 **`Settings → Secrets and variables → Actions`**에 아래 두 개의 Secret을 추가합니다.
+     - `CLOUDFLARE_API_TOKEN` (Cloudflare `My Profile → API Tokens → Create Token → Edit Cloudflare Workers` 템플릿으로 발급)
+     - `CLOUDFLARE_ACCOUNT_ID` (Cloudflare Workers 오른쪽 사이드바의 `Account ID`)
+
+#### 방법 C. 터미널(`wrangler`)로 수동 배포하기
 ```bash
 cd back
-cp wrangler.toml.example wrangler.toml
 npx wrangler login
 npx wrangler secret put GEMINI_API_KEY
 npx wrangler deploy

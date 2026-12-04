@@ -273,7 +273,7 @@ dialog ul{margin:8px 0 0;padding-left:18px}
 /* 하늘은 구름 전용 공간 */
 :root{--lanes:2;--lane:108px;--head:56px;--sky:calc(var(--lanes)*var(--lane))}
 @media (max-height:760px){:root{--lanes:1}}
-#sky{bottom:auto;height:calc(var(--head) + var(--sky) + 8px);overflow:hidden}
+#sky{bottom:auto;height:calc(var(--head) + var(--sky) + 8px + env(safe-area-inset-top,0px));overflow:hidden}
 .cloud{padding:12px 30px 8px}
 body[data-mode=mine],body[data-mode=visit]{--bar:90px}
 body[data-mode=mine] #treeStats,body[data-mode=visit] #treeStats{bottom:20px}
@@ -447,14 +447,24 @@ body[data-mode=links] #mound,body[data-mode=out] #mound,body[data-mode=empty] #m
   .act{width:68px;font-size:19px;gap:4px}.act i{width:54px;height:54px}.act svg{width:29px;height:29px}
 }
 @media(max-width:780px){
+  :root{--head:96px;--lane:88px}
   #left{left:16px}#right{right:16px}
   #siteFooter{width:100%;padding:30px 20px 32px;font-size:16px}.footerGrid{grid-template-columns:1fr;gap:24px}
   body[data-mode=out] .linkCloud:nth-child(n),body[data-mode=empty] .linkCloud:nth-child(n),body[data-mode=links] .linkCloud:nth-child(n){width:276px;min-height:118px;margin-left:-138px;padding:20px 24px 18px}
   body[data-mode=out] .linkCloud:nth-child(3),body[data-mode=empty] .linkCloud:nth-child(3),body[data-mode=links] .linkCloud:nth-child(3){width:280px;min-height:122px;margin-left:-140px;padding:20px 26px 18px}
   body[data-mode=links] #world,body[data-mode=out] #world,body[data-mode=empty] #world{width:min(540px,86vw);top:clamp(726px,calc(712px + 2.8dvh),756px);bottom:auto}
   body[data-mode=links] #scene::after,body[data-mode=out] #scene::after,body[data-mode=empty] #scene::after{height:var(--landing-h,1320px)}
-  .homeLogo{width:170px;height:52px;top:6px}
-  #top{top:calc(62px + env(safe-area-inset-top,0px))}
+  .homeLogo{width:136px;height:40px;top:calc(4px + env(safe-area-inset-top,0px))}
+  #top{top:calc(46px + env(safe-area-inset-top,0px));align-items:flex-start}
+  #back,#login{min-height:38px;padding:5px 11px;font-size:17px}
+  #place{min-height:38px;padding:5px 11px;font-size:16px;line-height:1.2}
+  #place small{font-size:14.5px;line-height:1.15}
+  #counts{min-height:38px}
+  #counts .count{min-height:38px;padding:4px 9px;font-size:17px}
+  .cloud{height:82px;padding:10px 26px 8px}
+  .cloud span{font-size:18px;line-height:1.1}
+  #world{width:min(calc(100vw - 40px),calc((100vh - var(--bar) - var(--head) - var(--sky))*.833));width:min(calc(100vw - 40px),calc((100dvh - var(--bar) - var(--head) - var(--sky))*.833))}
+  #toast{top:calc(94px + env(safe-area-inset-top,0px))}
   .membershipGrid{grid-template-columns:1fr}
 }
 @media(max-width:700px){
@@ -579,7 +589,7 @@ button,.big,.mini,.link,.socialStart,.membershipKakaoLink,.footerLinkBtn{font-fa
 .notifAlertActs{display:flex;justify-content:flex-end;gap:8px;margin-top:10px}
 .notifAlertActs .mini{min-height:36px;padding:5px 12px;font-size:17px}
 @media(max-width:780px){
-  .notifAlert{top:calc(114px + env(safe-area-inset-top,0px));left:50%;right:auto;transform:translateX(-50%)}
+  .notifAlert{top:calc(98px + env(safe-area-inset-top,0px));left:50%;right:auto;transform:translateX(-50%)}
 }
 
 .notifSheet{width:min(620px,calc(100vw - 32px))}

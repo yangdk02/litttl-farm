@@ -678,9 +678,21 @@ test('Cloudflare Worker(back/worker.js): 무료 Gemini API 일기 답장, CORS �
   const serverJs = fs.readFileSync(path.join(rootDir, 'server.js'), 'utf8');
   const configJs = fs.readFileSync(path.join(rootDir, 'front', 'js', 'config.js'), 'utf8');
   const appJs = fs.readFileSync(path.join(rootDir, 'front', 'js', 'app.js'), 'utf8');
+  const indexHtml = fs.readFileSync(path.join(rootDir, 'front', 'index.html'), 'utf8');
+  const firebaseJson = JSON.parse(fs.readFileSync(path.join(rootDir, 'firebase.json'), 'utf8'));
+  const wranglerToml = fs.readFileSync(path.join(rootDir, 'back', 'wrangler.toml'), 'utf8');
+  const workerWorkflow = fs.readFileSync(path.join(rootDir, '.github', 'workflows', 'cloudflare-worker-deploy.yml'), 'utf8');
   assert.match(serverJs, /https:\/\/\*\.workers\.dev/);
   assert.match(configJs, /diaryReplyFallbackEndpoint:\s*"https:\/\/litttl-farm-api\.yangdk02\.workers\.dev\/api\/diary-reply"/);
   assert.match(appJs, /CONFIG\.diaryReplyFallbackEndpoint/);
+  assert.match(indexHtml, /js\/config\.js\?v=/);
+  assert.ok(firebaseJson.hosting.headers.some((h) => h.source === '/js/config.js'));
+  assert.match(wranglerToml, /name = "litttl-farm-api"/);
+  assert.match(wranglerToml, /main = "worker\.js"/);
+  assert.doesNotMatch(wranglerToml, /GEMINI_API_KEY\s*=/);
+  assert.match(workerWorkflow, /cloudflare\/wrangler-action@v3/);
+  assert.match(workerWorkflow, /workingDirectory:\s*back/);
+  assert.match(workerWorkflow, /back\/worker\.js/);
 
   // 1) 상태 확인 엔드포인트
   const healthRes = await worker.fetch(new Request('https://litttl-farm-api.workers.dev/health'), {});
@@ -723,13 +735,15 @@ test('Cloudflare Worker(back/worker.js): 무료 Gemini API 일기 답장, CORS �
   );
   assert.equal(noKeyRes.status, 500);
 
-  // 5) Gemini API 정상 응답 및 말머리/마크다운 정리 확인
+  // 5) Gemini API 정상 응답, 계절 시기 반영 프롬프트 및 말머리/마크다운 정리 확인
   const origFetch = globalThis.fetch;
   let capturedUrl = '';
   let capturedHeaders = null;
+  let capturedBody = null;
   globalThis.fetch = async (url, init) => {
     capturedUrl = String(url);
     capturedHeaders = init?.headers || {};
+    capturedBody = JSON.parse(String(init?.body || '{}'));
     return new Response(
       JSON.stringify({
         candidates: [
@@ -748,15 +762,27 @@ test('Cloudflare Worker(back/worker.js): 무료 Gemini API 일기 답장, CORS �
       new Request('https://litttl-farm-api.workers.dev/api/diary-reply', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ diaryText: '오늘 바람이 참 좋았어.', treeName: '새싹이', authorName: '봄이' }),
+        body: JSON.stringify({
+          diaryText: '오늘 바람이 참 좋았어.',
+          treeName: '새싹이',
+          authorName: '봄이',
+          diaryDate: '2026-05-15',
+        }),
       }),
       { GEMINI_API_KEY: 'free-gemini-key' }
     );
     assert.equal(okRes.status, 200);
     assert.match(capturedUrl, /models\/gemini-3\.1-flash-lite:generateContent/);
     assert.equal(capturedHeaders['x-goog-api-key'], 'free-gemini-key');
+    const sysText = capturedBody?.systemInstruction?.parts?.[0]?.text || '';
+    const usrText = capturedBody?.contents?.[0]?.parts?.[0]?.text || '';
+    assert.match(sysText, /계절별 생육 단계/);
+    assert.match(usrText, /현재 시기: 2026년 5월 15일 · 늦봄 귤꽃 만개기/);
     const okJson = await okRes.json();
     assert.equal(okJson.reply, '따뜻한 바람이 불어와 네 하루가 참 포근했구나.');
+
+    assert.match(serverJs, /getCitrusSeasonInfo/);
+    assert.match(appJs, /diaryDate:diaryDate\|\|today\(\)/);
 
     globalThis.fetch = async () =>
       new Response(JSON.stringify({ error: { message: 'Payment required' } }), {
@@ -779,6 +805,19 @@ test('Cloudflare Worker(back/worker.js): 무료 Gemini API 일기 답장, CORS �
   }
 });
 
+test('모바일 상단 버튼(#back, #place, #counts) 상향 배치 및 구름·나무 간격 분리 확인', () => {
+  const css = fs.readFileSync(path.join(rootDir, 'front', 'styles.css'), 'utf8');
+  const appJs = fs.readFileSync(path.join(rootDir, 'front', 'js', 'app.js'), 'utf8');
 
-
-
+  assert.match(css, /@media\(max-width:780px\)\{\s*:root\{--head:96px;--lane:88px\}/);
+  assert.match(css, /\.homeLogo\{width:136px;height:40px;top:calc\(4px \+ env\(safe-area-inset-top,0px\)\)\}/);
+  assert.match(css, /#top\{top:calc\(46px \+ env\(safe-area-inset-top,0px\)\);align-items:flex-start\}/);
+  assert.match(css, /#back,#login\{min-height:38px;padding:5px 11px;font-size:17px\}/);
+  assert.match(css, /#place\{min-height:38px;padding:5px 11px;font-size:16px;line-height:1\.2\}/);
+  assert.match(css, /#counts\{min-height:38px\}/);
+  assert.match(css, /\.cloud\{height:82px;padding:10px 26px 8px\}/);
+  assert.match(appJs, /function skyHead\(\)/);
+  assert.match(appJs, /function laneStep\(\)/);
+  assert.match(appJs, /function laneTop\(i\)\{ return skyHead\(\)\+i\*laneStep\(\)\+4; \}/);
+  assert.match(appJs, /m!==lastSkyMetrics/);
+});
