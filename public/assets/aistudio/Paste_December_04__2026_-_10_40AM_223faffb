@@ -1,0 +1,617 @@
+Skip to content
+yangdk02
+litttl-farm
+Repository navigation
+Code
+Issues
+Pull requests
+Agents
+Actions
+Projects
+Security and quality
+Commit 98ec28d
+yangdk02
+yangdk02
+committed
+2 minutes ago
+·
+feat: add citrus seasonal info and improve deployment
+- Add `getCitrusSeasonInfo` to Cloudflare Worker for seasonal context.
+- Update diary reply request to include date information.
+- Configure Firebase cache headers to prevent stale content.
+- Update documentation for automated Cloudflare deployment.
+- Bump asset versioning for cache busting.
+main
+1 parent 
+c88bdcb
+ commit 
+98ec28d
+12 files changed
+
++285
+-29
+Lines changed: 285 additions & 29 deletions
+File tree
+Filter files…
+.github/workflows
+cloudflare-worker-deploy.yml
+.gitignore
+DEPLOYMENT.md
+back
+README.md
+worker.js
+wrangler.toml
+firebase.json
+front
+index.html
+js
+app.js
+styles.css
+server.js
+tests
+app.test.mjs
+Search within code
+ 
+Customizable line height
+The default line height has been increased for improved accessibility. You can choose to enable a more compact line height from the view settings menu.
+
+‎.github/workflows/cloudflare-worker-deploy.yml‎
++43
+Lines changed: 43 additions & 0 deletions
+Original file line number	Diff line number	Diff line change
+@@ -0,0 +1,43 @@
+name: Deploy Cloudflare Worker
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'back/worker.js'
+      - 'back/wrangler.toml'
+      - '.github/workflows/cloudflare-worker-deploy.yml'
+  workflow_dispatch:
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Check Cloudflare secrets
+        id: auth_check
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -n "$CF_TOKEN" ] && [ -n "$CF_ACCOUNT" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "CLOUDFLARE_API_TOKEN / CLOUDFLARE_ACCOUNT_ID 시크릿이 없어 GitHub Actions 배포를 건너뜁니다. (Cloudflare 대시보드 Git 연동을 사용 중이면 정상입니다.)"
+          fi
+      - name: Validate Worker syntax
+        if: steps.auth_check.outputs.ready == 'true'
+        run: node --check back/worker.js
+      - name: Deploy Worker with Wrangler
+        if: steps.auth_check.outputs.ready == 'true'
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: back
+‎.gitignore‎
+-1
+Lines changed: 0 additions & 1 deletion
+Original file line number	Diff line number	Diff line change
+@@ -6,7 +6,6 @@ dist/
+.env.*
+!.env.example
+.env.firebase
+back/wrangler.toml
+firebase-debug.log
+firebase-debug.*.log
+firestore-debug.log
+‎DEPLOYMENT.md‎
++1
+-1
+Lines changed: 1 addition & 1 deletion
+
+
+Original file line number	Diff line number	Diff line change
+@@ -29,7 +29,7 @@ npm run build
+npm run check:deploy
+```
+
+GitHub 저장소의 `main` 브랜치에 푸시하거나 PR을 올리면 `.github/workflows/ci.yml`이 위 검증을 자동으로 실행합니다. Firebase Hosting 자동 배포 워크플로(`.github/workflows/firebase-hosting-merge.yml`, `.github/workflows/firebase-hosting-pull-request.yml`)를 사용하려면 저장소 Secrets에 `FIREBASE_SERVICE_ACCOUNT_LITTTL_FARM`을 설정합니다.
+GitHub 저장소의 `main` 브랜치에 푸시하거나 PR을 올리면 `.github/workflows/ci.yml`이 위 검증을 자동으로 실행합니다. Firebase Hosting 자동 배포 워크플로(`.github/workflows/firebase-hosting-merge.yml`, `.github/workflows/firebase-hosting-pull-request.yml`)를 사용하려면 저장소 Secrets에 `FIREBASE_SERVICE_ACCOUNT_LITTTL_FARM`을 설정합니다. Cloudflare Worker(`back/worker.js`)는 `back/wrangler.toml`이 포함되어 있어 Cloudflare 대시보드에서 Git 저장소(`back` 경로)를 연결하거나 GitHub Actions(`.github/workflows/cloudflare-worker-deploy.yml` + `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` Secrets)로 `main` 푸시 시 자동 배포할 수 있습니다.
+
+## 배포 실행
+
+‎back/README.md‎
++14
+-3
+Lines changed: 14 additions & 3 deletions
+
+
+Original file line number	Diff line number	Diff line change
+@@ -7,7 +7,7 @@
+- `firestore.rules`: 회원, 나무, 구름, 일기, 응원, 공유 관리자 권한(`admins`, `adminRequests`), 전체 공지(`notices`) 데이터 접근 규칙입니다. (프로젝트 루트의 `firestore.rules`와 항상 동일한 내용으로 유지합니다.)
+- `firebase.json`: `back/` 폴더 기준으로 규칙을 단독 배포할 때 사용하는 설정입니다.
+- `worker.js`: 서귀포 보성리 벼락밭 기상 중계(`/api/weather`)와 **무료 Gemini API 기반 AI 일기 답장(`/api/diary-reply`)**을 처리하는 Cloudflare Worker 스크립트입니다.
+- `wrangler.toml.example`: Cloudflare Worker 배포 설정 예시입니다.
+- `wrangler.toml`: Cloudflare Worker 자동 배포 설정입니다. (`wrangler.toml.example`은 참고용 예시)
+
+실제 서비스 데이터는 소스 코드에 저장하지 않고 Firebase Authentication과 Cloud Firestore에 보관하며, 기상 API 응답이나 일기 답장 요청은 별도 DB에 저장하지 않습니다.
+
+@@ -35,10 +35,21 @@ Firebase Hosting은 정적 파일만 배포되므로, 신용카드 등록 없이
+   - **`Deploy`**로 저장합니다.
+6. Worker 상단에 표시된 주소(예: `https://litttl-farm-api.내계정.workers.dev`)를 복사하고, 브라우저에서 해당 주소를 열어 `{"ok":true,"service":"litttl-farm-api",...}`가 나오면 성공입니다.
+
+#### 방법 B. 터미널(`wrangler`)로 배포하기
+#### 방법 B. GitHub 저장소 연결로 자동 배포하기 (수작업 최소화)
+이미 `back/wrangler.toml`과 `.github/workflows/cloudflare-worker-deploy.yml`이 준비되어 있으므로, 아래 두 방식 중 하나만 연결하면 이후 `back/worker.js`가 GitHub `main` 브랜치에 올라갈 때마다 자동으로 배포됩니다.
+1. **Cloudflare 대시보드에서 바로 GitHub 연결 (가장 쉬움, 토큰 등록 불필요)**
+   - Cloudflare 대시보드 → **`Workers & Pages`** → **`litttl-farm-api`** → **`Settings`** → **`Build`**(또는 `Git integration`) → **`Connect`** 선택
+   - GitHub 저장소(`yangdk02/litttl-farm`), 브랜치 **`main`**, **Root directory(경로)**를 **`back`**으로 지정해 연결합니다.
+   - 기존 **`Settings → Variables and Secrets`**에 등록된 `GEMINI_API_KEY`는 그대로 유지됩니다.
+2. **GitHub Actions 워크플로(`.github/workflows/cloudflare-worker-deploy.yml`) 사용**
+   - GitHub 저장소의 **`Settings → Secrets and variables → Actions`**에 아래 두 개의 Secret을 추가합니다.
+     - `CLOUDFLARE_API_TOKEN` (Cloudflare `My Profile → API Tokens → Create Token → Edit Cloudflare Workers` 템플릿으로 발급)
+     - `CLOUDFLARE_ACCOUNT_ID` (Cloudflare Workers 오른쪽 사이드바의 `Account ID`)
+#### 방법 C. 터미널(`wrangler`)로 수동 배포하기
+```bash
+cd back
+cp wrangler.toml.example wrangler.toml
+npx wrangler login
+npx wrangler secret put GEMINI_API_KEY
+npx wrangler deploy
+‎back/worker.js‎
++62
+-1
+Lines changed: 62 additions & 1 deletion
+Original file line number	Diff line number	Diff line change
+@@ -169,6 +169,64 @@ async function callGeminiOnce({ apiKey, model, systemInstruction, contents }) {
+  return rawText;
+}
+
+function getCitrusSeasonInfo(rawDate) {
+  const match = String(rawDate || "").trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  let year;
+  let month;
+  let day;
+  if (match) {
+    const m = Number(match[2]);
+    const d = Number(match[3]);
+    if (m >= 1 && m <= 12 && d >= 1 && d <= 31) {
+      year = Number(match[1]);
+      month = m;
+      day = d;
+    }
+  }
+  if (!month) {
+    const parts = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Seoul",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    })
+      .formatToParts(new Date())
+      .reduce((acc, p) => {
+        acc[p.type] = p.value;
+        return acc;
+      }, {});
+    year = Number(parts.year);
+    month = Number(parts.month);
+    day = Number(parts.day);
+  }
+  let stage = "";
+  if (month <= 2) {
+    stage =
+      "늦겨울 휴면 및 전정 준비기 (열매 수확이 끝나고 차가운 겨울 바람 속에서 다음 해를 위해 뿌리와 가지에 힘을 모으는 시기)";
+  } else if (month <= 4) {
+    stage =
+      "봄 새순·꽃눈 발아기 (묵은 잎 사이로 연두빛 새순이 돋고 하얀 귤꽃을 피울 꽃망울이 부풀어 오르는 시기)";
+  } else if (month === 5) {
+    stage =
+      "늦봄 귤꽃 만개기 (하얗고 작은 귤꽃이 온 가지에 피어나 서귀포 돌담 너머로 은은한 귤꽃 향기가 퍼지는 시기)";
+  } else if (month <= 7) {
+    stage =
+      "초여름 어린 풋귤 자람기 (꽃이 진 자리에 작고 단단한 초록 열매가 맺혀 여름비와 햇살을 맞으며 자라는 시기)";
+  } else if (month <= 9) {
+    stage =
+      "늦여름~초가을 청귤 성숙기 (진초록 청귤이 통통하게 자라며 뜨거운 햇살과 바닷바람 속에서 단맛과 과즙을 채워 가는 시기)";
+  } else if (month === 10) {
+    stage =
+      "가을 착색 시작기 (선선한 가을바람과 맑은 햇살 아래 초록빛 열매 끝부터 서서히 연노랑과 주황빛이 물들기 시작하는 시기)";
+  } else {
+    stage =
+      "늦가을~초겨울 감귤 완숙·수확기 (가지마다 탐스러운 주황빛 감귤이 묵직하게 익어 따뜻한 수확의 기쁨을 나누고 겨울을 맞이하는 시기)";
+  }
+  return `${year}년 ${month}월 ${day}일 · ${stage}`;
+}
+async function handleDiaryReply(request, env) {
+  let rawTextBody = "";
+  try {
+@@ -215,19 +273,22 @@ async function handleDiaryReply(request, env) {
+  const treeLabel = String(body.treeName || "").trim().slice(0, 24) || "귤나무";
+  const writerLabel = String(body.authorName || "").trim().slice(0, 20) || "가족";
+  const moodLabel = String(body.iconLabel || "").trim().slice(0, 12);
+  const seasonLabel = getCitrusSeasonInfo(body.diaryDate);
+
+  const systemInstruction = [
+    "당신은 제주 서귀포 벼락밭에서 자라는 따뜻한 감귤나무입니다.",
+    "글쓴이가 오늘 남긴 일기를 읽고, 나무의 마음으로 다정한 답장을 써 주세요.",
+    "말투는 가깝고 온기 있는 반말(~어, ~게, ~야)로 하며, 훈계나 가르침 대신 글쓴이의 감정과 하루에 진심으로 공감해 주세요.",
+    "제주의 바람, 햇살, 돌담, 나뭇잎, 귤꽃이나 열매 같은 자연의 풍경을 과하지 않게 녹여 주세요.",
+    "전달된 현재 시기(날짜와 감귤나무의 계절별 생육 단계)를 잘 고려해, 지금 계절에 맞는 나무의 모습(새순, 꽃망울, 귤꽃, 어린 풋귤, 청귤, 주황빛 익어가는 열매, 수확 후 겨울 쉼 등)과 제주의 바람·햇살·돌담·나뭇잎을 자연스럽게 녹여 주세요.",
+    "현재 계절 시기와 맞지 않는 나무 모습(예: 겨울에 핀 귤꽃, 한여름에 다 익은 주황 감귤)은 쓰지 마세요.",
+    "분량은 반드시 공백 포함 300자 내외(270자~330자)의 자연스럽게 끝맺는 글로 써 주세요.",
+    '제목, "[나무가]" 같은 말머리, 마크다운 기호(*, #, -), 이모지, 해시태그는 넣지 마세요.',
+  ].join("\n");
+
+  const contents = [
+    `나무 이름: ${treeLabel}`,
+    `글쓴이: ${writerLabel}`,
+    `현재 시기: ${seasonLabel}`,
+    moodLabel ? `오늘의 기분: ${moodLabel}` : "",
+    `일기 내용:\n${text}`,
+  ]
+‎back/wrangler.toml‎
++8
+Lines changed: 8 additions & 0 deletions
+Original file line number	Diff line number	Diff line change
+@@ -0,0 +1,8 @@
+name = "litttl-farm-api"
+main = "worker.js"
+compatibility_date = "2026-03-01"
+[vars]
+GEMINI_MODEL = "gemini-3.1-flash-lite"
+# 특정 도메인만 허용하려면 아래 주석을 풀고 쉼표로 구분해 적습니다.
+# ALLOWED_ORIGINS = "https://litttl-farm.web.app,https://litttl-farm.firebaseapp.com,http://localhost:3000"
+‎firebase.json‎
++18
+Lines changed: 18 additions & 0 deletions
+Original file line number	Diff line number	Diff line change
+@@ -33,6 +33,24 @@
+          }
+        ]
+      },
+      {
+        "source": "/js/config.js",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "no-cache, no-store, must-revalidate"
+          }
+        ]
+      },
+      {
+        "source": "/**/*.@(js|css)",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "no-cache, must-revalidate"
+          }
+        ]
+      },
+      {
+        "source": "/**/*.@(png|svg|woff2|ttf)",
+        "headers": [
+‎front/index.html‎
++5
+-5
+Lines changed: 5 additions & 5 deletions
+Original file line number	Diff line number	Diff line change
+@@ -10,9 +10,9 @@
+<link rel="icon" href="./assets/favicon-2477d69ee1accb52dccf588f36f876ad.ico">
+<link rel="preload" href="./fonts/Hakgyoansim-Nadeuri-L.ttf" as="font" type="font/truetype" crossorigin>
+<link rel="preload" href="./fonts/PretendardVariable.woff2" as="font" type="font/woff2" crossorigin>
+<script src="./js/config.js"></script>
+<script src="./js/config.js?v=20261203d"></script>
+
+<link rel="stylesheet" href="./styles.css?v=20261203b">
+<link rel="stylesheet" href="./styles.css?v=20261203d">
+</head>
+<body data-page="scene" data-mode="out">
+<a class="skipLink" href="#world">본문으로 바로가기</a>
+@@ -99,9 +99,9 @@
+<div id="toast" role="status" aria-live="polite"></div>
+<dialog id="sheet"></dialog>
+
+<script src="./js/filter.js?v=20261203b"></script>
+<script src="./js/backend.js?v=20261203b"></script>
+<script src="./js/app.js?v=20261203b"></script>
+<script src="./js/filter.js?v=20261203d"></script>
+<script src="./js/backend.js?v=20261203d"></script>
+<script src="./js/app.js?v=20261203d"></script>
+
+<!-- 지도는 모든 숲·나무·장식·문구를 HTML/SVG 요소로 생성합니다. -->
+</body>
+‎front/js/app.js‎
++22
+-9
+Lines changed: 22 additions & 9 deletions
+Original file line number	Diff line number	Diff line change
+@@ -165,14 +165,15 @@ function sendDiaryReplyRequest(endpoint,payload){
+    });
+  });
+}
+function requestDiaryReply(text,iconKey){
+function requestDiaryReply(text,iconKey,diaryDate){
+  var endpoint=CONFIG.diaryReplyEndpoint||'/api/diary-reply';
+  var fallback=CONFIG.diaryReplyFallbackEndpoint||'';
+  var payload=JSON.stringify({
+    diaryText:text,
+    treeName:(T&&T.name)||'',
+    authorName:(myChar()&&myChar().name)||(meDoc&&meDoc.nick)||'가족',
+    iconLabel:diaryIconLabel(iconKey)
+    iconLabel:diaryIconLabel(iconKey),
+    diaryDate:diaryDate||today()
+  });
+  return sendDiaryReplyRequest(endpoint,payload).then(function(res){
+    if(res&&res.unavailable&&fallback&&fallback!==endpoint){
+@@ -1289,7 +1290,7 @@ function openDiaryEntry(key,editing,selectedUid){
+      var pendingCard=makeReplyCard(isAdmin()?'나무의 답장을 불러오고 있어요.':'나무의 답장이 아직 도착하지 않았어요.');
+      var retryBtn=ghostBtn('나무 답장 받기',function(){
+        retryBtn.disabled=true; retryBtn.textContent='답장 받는 중';
+        requestDiaryReply(entry.text,entry.icon).then(function(res){
+        requestDiaryReply(entry.text,entry.icon,entry.date||key).then(function(res){
+          if(!res||!res.reply||res.unavailable){
+            retryBtn.disabled=false; retryBtn.textContent='다시 시도하기';
+            pendingCard.querySelector('p').textContent='현재 나무 답장 서버에 연결할 수 없어 답장을 받아오지 못했어요. 잠시 뒤 다시 시도해 주세요.';
+@@ -1354,7 +1355,7 @@ function openDiaryEntry(key,editing,selectedUid){
+      var targetDocId=saved.docId||(key+'__'+me.uid);
+      saveBtn.disabled=true; backBtn.disabled=true; saveBtn.textContent='저장 중';
+      var ensureReply=!editedEntry.comment
+        ? requestDiaryReply(text,entry.icon).then(function(res){
+        ? requestDiaryReply(text,entry.icon,editedEntry.date||key).then(function(res){
+            if(res&&res.reply&&!res.unavailable){
+              var baseAt=editedEntry.createdAt||Date.now();
+              editedEntry.comment=res.reply;
+@@ -1382,7 +1383,7 @@ function openDiaryEntry(key,editing,selectedUid){
+      return;
+    }
+    saveBtn.disabled=true; backBtn.disabled=true; saveBtn.textContent='저장 중';
+    requestDiaryReply(text,entry.icon).catch(function(err){
+    requestDiaryReply(text,entry.icon,saveKey).catch(function(err){
+      return {unavailable:true,reply:'',errorMsg:(err&&err.message)||''};
+    }).then(function(res){
+      var now=Date.now(), authorName=meDoc.nick||diaryAuthorName(me.uid), hasReply=!!(res&&res.reply&&!res.unavailable);
+@@ -2865,9 +2866,20 @@ function openDeleteAccount(){
+}
+
+/* ---------- 구름: 같은 속도로 움직이고, 빈자리에만 들어가서 겹치지 않음 ---------- */
+var sky=$('sky'), SPEED=24, GAP=86, LANE=108, CLOUD_TTL=24*60*60*1000, lanes=[], pool=[], order=[], priority=[], firstClouds=true, knownClouds={}, cloudUpdate=0;
+var sky=$('sky'), SPEED=24, GAP=86, LANE=108, CLOUD_TTL=24*60*60*1000, lanes=[], pool=[], order=[], priority=[], firstClouds=true, knownClouds={}, cloudUpdate=0, lastSkyMetrics='';
+function cssPxVar(name,fallback){ var v=parseFloat(getComputedStyle(document.documentElement).getPropertyValue(name)); return isFinite(v)&&v>0?v:fallback; }
+function laneCount(){ return +getComputedStyle(document.documentElement).getPropertyValue('--lanes')||2; }
+function laneTop(i){ return 58+i*LANE+4; }
+function skyHead(){
+  var head=cssPxVar('--head',56), extraSafe=0, topEl=$('top');
+  if(topEl&&innerWidth<=780){
+    var topY=topEl.getBoundingClientRect().top;
+    if(isFinite(topY)&&topY>46) extraSafe=Math.min(60,Math.round(topY-46));
+  }
+  return (head<=60?58:head)+extraSafe;
+}
+function laneStep(){ return cssPxVar('--lane',LANE); }
+function laneTop(i){ return skyHead()+i*laneStep()+4; }
+function skyMetricsKey(){ return laneCount()+':'+skyHead()+':'+laneStep(); }
+function xAt(it,t){ return RM?it.x0:it.x0+SPEED*(t-it.t0)/1000; }
+function free(i,x,w,t){ return (lanes[i]||[]).every(function(it){ var ix=xAt(it,t); return x+w+GAP<ix||ix+it.w+GAP<x; }); }
+function cloudW(c){ return Math.max(150,Math.min(215,118+c.text.length*5.4)); }
+@@ -2902,6 +2914,7 @@ function skyTick(){
+}
+function peekW(){ var c=priority[0]||pool[order[order.length-1]]||pool[0]; return c?cloudW(c):0; }
+function seedSky(){
+  lastSkyMetrics=skyMetricsKey();
+  var n=laneCount(), W=innerWidth, t=Date.now();
+  for(var i=0;i<n;i++){
+    var c=nextCloud(); if(!c) return; var x=(i%2?W*.08:W*.48)+Math.random()*50; place(c,i,x,t);
+@@ -2926,7 +2939,7 @@ function rise(c,i,x,t,ms){
+  var w=cloudW(c), it=place(c,i,x,t), b=it.b, wr=world.getBoundingClientRect(), y=laneTop(i);
+  it.rising=true; b.style.opacity=0;
+  var p=el('div','puff'); $('scene').appendChild(p);
+  var sx=wr.left+wr.width/2, sy=wr.top+wr.height*.36, ex=x+w/2, ey=y+48;
+  var sx=wr.left+wr.width/2, sy=wr.top+wr.height*.36, ex=x+w/2, ey=y+(innerWidth<=780?41:48);
+  p.animate([
+    {translate:sx+'px '+sy+'px',scale:.55,opacity:1},
+    {translate:(sx-12)+'px '+((sy*2+ey)/3)+'px',scale:.9,opacity:1,offset:.4},
+@@ -3384,7 +3397,7 @@ function boot(backend){
+    if($('siteFooter')) ro.observe($('siteFooter'));
+  }
+  window.addEventListener('load',positionLandingFooter);
+  addEventListener('resize',function(){ if(fxOn) sizeFx(); if(document.body.dataset.page==='map') positionMap(); positionLandingFooter(); });
+  addEventListener('resize',function(){ if(fxOn) sizeFx(); if(document.body.dataset.page==='map') positionMap(); positionLandingFooter(); var m=skyMetricsKey(); if(m!==lastSkyMetrics&&document.body.dataset.page==='scene') reseedSky(); });
+  window.addEventListener('error',function(ev){
+    var msg=String((ev&&ev.message)||'');
+    if(!msg||msg.indexOf('ResizeObserver')>=0) return;
+‎front/styles.css‎
++14
+-4
+Lines changed: 14 additions & 4 deletions
+Some generated files are not rendered by default. Learn more about customizing how changed files appear on GitHub.
+‎server.js‎
++55
+-1
+Lines changed: 55 additions & 1 deletion
+Original file line number	Diff line number	Diff line change
+@@ -182,6 +182,57 @@ function sanitizeAiReply(raw) {
+  return reply;
+}
+
+function getCitrusSeasonInfo(rawDate) {
+  const match = String(rawDate || '').trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  let year;
+  let month;
+  let day;
+  if (match) {
+    const m = Number(match[2]);
+    const d = Number(match[3]);
+    if (m >= 1 && m <= 12 && d >= 1 && d <= 31) {
+      year = Number(match[1]);
+      month = m;
+      day = d;
+    }
+  }
+  if (!month) {
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Seoul',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    })
+      .formatToParts(new Date())
+      .reduce((acc, p) => {
+        acc[p.type] = p.value;
+        return acc;
+      }, {});
+    year = Number(parts.year);
+    month = Number(parts.month);
+    day = Number(parts.day);
+  }
+  let stage = '';
+  if (month <= 2) {
+    stage = '늦겨울 휴면 및 전정 준비기 (열매 수확이 끝나고 차가운 겨울 바람 속에서 다음 해를 위해 뿌리와 가지에 힘을 모으는 시기)';
+  } else if (month <= 4) {
+    stage = '봄 새순·꽃눈 발아기 (묵은 잎 사이로 연두빛 새순이 돋고 하얀 귤꽃을 피울 꽃망울이 부풀어 오르는 시기)';
+  } else if (month === 5) {
+    stage = '늦봄 귤꽃 만개기 (하얗고 작은 귤꽃이 온 가지에 피어나 서귀포 돌담 너머로 은은한 귤꽃 향기가 퍼지는 시기)';
+  } else if (month <= 7) {
+    stage = '초여름 어린 풋귤 자람기 (꽃이 진 자리에 작고 단단한 초록 열매가 맺혀 여름비와 햇살을 맞으며 자라는 시기)';
+  } else if (month <= 9) {
+    stage = '늦여름~초가을 청귤 성숙기 (진초록 청귤이 통통하게 자라며 뜨거운 햇살과 바닷바람 속에서 단맛과 과즙을 채워 가는 시기)';
+  } else if (month === 10) {
+    stage = '가을 착색 시작기 (선선한 가을바람과 맑은 햇살 아래 초록빛 열매 끝부터 서서히 연노랑과 주황빛이 물들기 시작하는 시기)';
+  } else {
+    stage = '늦가을~초겨울 감귤 완숙·수확기 (가지마다 탐스러운 주황빛 감귤이 묵직하게 익어 따뜻한 수확의 기쁨을 나누고 겨울을 맞이하는 시기)';
+  }
+  return `${year}년 ${month}월 ${day}일 · ${stage}`;
+}
+app.post('/api/diary-reply', async (req, res) => {
+  if (!allowRate('diary-reply', getClientIp(req), 60 * 60 * 1000, 20)) {
+    return res.status(429).json({ error: '요청이 너무 많아요. 잠시 뒤 다시 시도해 주세요.' });
+@@ -204,19 +255,22 @@ app.post('/api/diary-reply', async (req, res) => {
+  const treeLabel = String(body.treeName || '').trim().slice(0, 24) || '귤나무';
+  const writerLabel = String(body.authorName || '').trim().slice(0, 20) || '가족';
+  const moodLabel = String(body.iconLabel || '').trim().slice(0, 12);
+  const seasonLabel = getCitrusSeasonInfo(body.diaryDate);
+
+  const systemInstruction = [
+    '당신은 제주 서귀포 벼락밭에서 자라는 따뜻한 감귤나무입니다.',
+    '글쓴이가 오늘 남긴 일기를 읽고, 나무의 마음으로 다정한 답장을 써 주세요.',
+    '말투는 가깝고 온기 있는 반말(~어, ~게, ~야)로 하며, 훈계나 가르침 대신 글쓴이의 감정과 하루에 진심으로 공감해 주세요.',
+    '제주의 바람, 햇살, 돌담, 나뭇잎, 귤꽃이나 열매 같은 자연의 풍경을 과하지 않게 녹여 주세요.',
+    '전달된 현재 시기(날짜와 감귤나무의 계절별 생육 단계)를 잘 고려해, 지금 계절에 맞는 나무의 모습(새순, 꽃망울, 귤꽃, 어린 풋귤, 청귤, 주황빛 익어가는 열매, 수확 후 겨울 쉼 등)과 제주의 바람·햇살·돌담·나뭇잎을 자연스럽게 녹여 주세요.',
+    '현재 계절 시기와 맞지 않는 나무 모습(예: 겨울에 핀 귤꽃, 한여름에 다 익은 주황 감귤)은 쓰지 마세요.',
+    '분량은 반드시 공백 포함 300자 내외(270자~330자)의 자연스럽게 끝맺는 글로 써 주세요.',
+    '제목, "[나무가]" 같은 말머리, 마크다운 기호(*, #, -), 이모지, 해시태그는 넣지 마세요.',
+  ].join('\n');
+
+  const contents = [
+    `나무 이름: ${treeLabel}`,
+    `글쓴이: ${writerLabel}`,
+    `현재 시기: ${seasonLabel}`,
+    moodLabel ? `오늘의 기분: ${moodLabel}` : '',
+    `일기 내용:\n${text}`,
+  ].filter(Boolean).join('\n');
+‎tests/app.test.mjs‎
++43
+-4
+Lines changed: 43 additions & 4 deletions
+Original file line number	Diff line number	Diff line change
+@@ -678,9 +678,21 @@ test('Cloudflare Worker(back/worker.js): 무료 Gemini API 일기 답장, CORS
+  const serverJs = fs.readFileSync(path.join(rootDir, 'server.js'), 'utf8');
+  const configJs = fs.readFileSync(path.join(rootDir, 'front', 'js', 'config.js'), 'utf8');
+  const appJs = fs.readFileSync(path.join(rootDir, 'front', 'js', 'app.js'), 'utf8');
+  const indexHtml = fs.readFileSync(path.join(rootDir, 'front', 'index.html'), 'utf8');
+  const firebaseJson = JSON.parse(fs.readFileSync(path.join(rootDir, 'firebase.json'), 'utf8'));
+  const wranglerToml = fs.readFileSync(path.join(rootDir, 'back', 'wrangler.toml'), 'utf8');
+  const workerWorkflow = fs.readFileSync(path.join(rootDir, '.github', 'workflows', 'cloudflare-worker-deploy.yml'), 'utf8');
+  assert.match(serverJs, /https:\/\/\*\.workers\.dev/);
+  assert.match(configJs, /diaryReplyFallbackEndpoint:\s*"https:\/\/litttl-farm-api\.yangdk02\.workers\.dev\/api\/diary-reply"/);
+  assert.match(appJs, /CONFIG\.diaryReplyFallbackEndpoint/);
+  assert.match(indexHtml, /js\/config\.js\?v=/);
+  assert.ok(firebaseJson.hosting.headers.some((h) => h.source === '/js/config.js'));
+  assert.match(wranglerToml, /name = "litttl-farm-api"/);
+  assert.match(wranglerToml, /main = "worker\.js"/);
+  assert.doesNotMatch(wranglerToml, /GEMINI_API_KEY\s*=/);
+  assert.match(workerWorkflow, /cloudflare\/wrangler-action@v3/);
+  assert.match(workerWorkflow, /workingDirectory:\s*back/);
+  assert.match(workerWorkflow, /back\/worker\.js/);
+
+  // 1) 상태 확인 엔드포인트
+  const healthRes = await worker.fetch(new Request('https://litttl-farm-api.workers.dev/health'), {});
+@@ -723,13 +735,15 @@ test('Cloudflare Worker(back/worker.js): 무료 Gemini API 일기 답장, CORS
+  );
+  assert.equal(noKeyRes.status, 500);
+
+  // 5) Gemini API 정상 응답 및 말머리/마크다운 정리 확인
+  // 5) Gemini API 정상 응답, 계절 시기 반영 프롬프트 및 말머리/마크다운 정리 확인
+  const origFetch = globalThis.fetch;
+  let capturedUrl = '';
+  let capturedHeaders = null;
+  let capturedBody = null;
+  globalThis.fetch = async (url, init) => {
+    capturedUrl = String(url);
+    capturedHeaders = init?.headers || {};
+    capturedBody = JSON.parse(String(init?.body || '{}'));
+    return new Response(
+      JSON.stringify({
+        candidates: [
+@@ -748,16 +762,28 @@ test('Cloudflare Worker(back/worker.js): 무료 Gemini API 일기 답장, CORS
+      new Request('https://litttl-farm-api.workers.dev/api/diary-reply', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ diaryText: '오늘 바람이 참 좋았어.', treeName: '새싹이', authorName: '봄이' }),
+        body: JSON.stringify({
+          diaryText: '오늘 바람이 참 좋았어.',
+          treeName: '새싹이',
+          authorName: '봄이',
+          diaryDate: '2026-05-15',
+        }),
+      }),
+      { GEMINI_API_KEY: 'free-gemini-key' }
+    );
+    assert.equal(okRes.status, 200);
+    assert.match(capturedUrl, /models\/gemini-3\.1-flash-lite:generateContent/);
+    assert.equal(capturedHeaders['x-goog-api-key'], 'free-gemini-key');
+    const sysText = capturedBody?.systemInstruction?.parts?.[0]?.text || '';
+    const usrText = capturedBody?.contents?.[0]?.parts?.[0]?.text || '';
+    assert.match(sysText, /계절별 생육 단계/);
+    assert.match(usrText, /현재 시기: 2026년 5월 15일 · 늦봄 귤꽃 만개기/);
+    const okJson = await okRes.json();
+    assert.equal(okJson.reply, '따뜻한 바람이 불어와 네 하루가 참 포근했구나.');
+
+    assert.match(serverJs, /getCitrusSeasonInfo/);
+    assert.match(appJs, /diaryDate:diaryDate\|\|today\(\)/);
+    globalThis.fetch = async () =>
+      new Response(JSON.stringify({ error: { message: 'Payment required' } }), {
+        status: 402,
+@@ -779,6 +805,19 @@ test('Cloudflare Worker(back/worker.js): 무료 Gemini API 일기 답장, CORS
+  }
+});
+
+test('모바일 상단 버튼(#back, #place, #counts) 상향 배치 및 구름·나무 간격 분리 확인', () => {
+  const css = fs.readFileSync(path.join(rootDir, 'front', 'styles.css'), 'utf8');
+  const appJs = fs.readFileSync(path.join(rootDir, 'front', 'js', 'app.js'), 'utf8');
+
+  assert.match(css, /@media\(max-width:780px\)\{\s*:root\{--head:96px;--lane:88px\}/);
+  assert.match(css, /\.homeLogo\{width:136px;height:40px;top:calc\(4px \+ env\(safe-area-inset-top,0px\)\)\}/);
+  assert.match(css, /#top\{top:calc\(46px \+ env\(safe-area-inset-top,0px\)\);align-items:flex-start\}/);
+  assert.match(css, /#back,#login\{min-height:38px;padding:5px 11px;font-size:17px\}/);
+  assert.match(css, /#place\{min-height:38px;padding:5px 11px;font-size:16px;line-height:1\.2\}/);
+  assert.match(css, /#counts\{min-height:38px\}/);
+  assert.match(css, /\.cloud\{height:82px;padding:10px 26px 8px\}/);
+  assert.match(appJs, /function skyHead\(\)/);
+  assert.match(appJs, /function laneStep\(\)/);
+  assert.match(appJs, /function laneTop\(i\)\{ return skyHead\(\)\+i\*laneStep\(\)\+4; \}/);
+  assert.match(appJs, /m!==lastSkyMetrics/);
+});
+0 commit comments
+Comments
+0
+ (0)
+Comment
+You're not receiving notifications from this thread.
+
+9 files remain
